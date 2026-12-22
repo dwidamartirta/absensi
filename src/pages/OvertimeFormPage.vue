@@ -73,6 +73,23 @@
             </div>
           </div>
 
+          <!-- Quick Duration (otomatis isi Jam Selesai dari Jam Mulai) -->
+          <div v-if="form.start_time" class="mt-2">
+            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Pilihan Cepat Durasi:</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                v-for="hrs in [1, 2, 3, 4]"
+                :key="hrs"
+                @click="setEndTimeByDuration(hrs)"
+                class="px-2.5 py-1 rounded-xl text-xs font-bold transition-all border"
+                :class="isDurationActive(hrs) ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+              >
+                {{ hrs }} Jam
+              </button>
+            </div>
+          </div>
+
           <!-- Duration Preview -->
           <div v-if="calculatedDuration !== null" class="flex items-center justify-between rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3">
             <div class="flex items-center gap-2">
@@ -179,6 +196,23 @@ const enforceInterval = (field: 'start_time' | 'end_time') => {
   const hours = Math.floor(roundedTotalMinutes / 60) % 24
   const minutes = roundedTotalMinutes % 60
   form.value[field] = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+}
+
+const setEndTimeByDuration = (hours: number) => {
+  if (!form.value.start_time) return
+  const [h, m] = form.value.start_time.split(':').map(Number)
+  const totalMinutes = h * 60 + m + hours * 60
+  const endHours = Math.floor(totalMinutes / 60) % 24
+  const endMinutes = totalMinutes % 60
+  form.value.end_time = `${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}`
+}
+
+const isDurationActive = (hours: number) => {
+  if (!form.value.start_time || !form.value.end_time) return false
+  const [sh, sm] = form.value.start_time.split(':').map(Number)
+  const [eh, em] = form.value.end_time.split(':').map(Number)
+  const diff = (eh * 60 + em) - (sh * 60 + sm)
+  return diff === hours * 60
 }
 
 const calculatedDuration = computed<string | null>(() => {

@@ -79,12 +79,49 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="label">Mulai Tanggal <span class="text-rose-500">*</span></label>
-              <input v-model="form.startDate" type="date" required class="input-base" />
+              <input v-model="form.startDate" @change="onStartDateChange" type="date" required class="input-base" />
             </div>
             <div>
               <label class="label">Sampai Tanggal <span class="text-rose-500">*</span></label>
-              <input v-model="form.endDate" type="date" required class="input-base" />
+              <input v-model="form.endDate" :min="form.startDate" required class="input-base" />
             </div>
+          </div>
+
+          <!-- Pilihan Cepat Tanggal -->
+          <div class="flex flex-wrap gap-1.5 -mt-1">
+            <button
+              type="button"
+              @click="setQuickDate(0)"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all border"
+              :class="isQuickDateActive(0) ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+            >Hari Ini</button>
+            <button
+              type="button"
+              @click="setQuickDate(-1)"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all border"
+              :class="isQuickDateActive(-1) ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+            >Kemarin</button>
+            <button
+              type="button"
+              @click="setQuickDate(1)"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all border"
+              :class="isQuickDateActive(1) ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+            >Besok</button>
+          </div>
+
+          <!-- Info Durasi Pengajuan -->
+          <div v-if="durasiHari !== null" class="flex items-center justify-between rounded-2xl bg-slate-50 border border-slate-100 px-4 py-3">
+            <div class="flex items-center gap-2">
+              <CalendarDays :size="15" class="text-slate-400" />
+              <span class="text-xs font-semibold text-slate-600">Total Durasi Pengajuan</span>
+            </div>
+            <span class="text-sm font-black text-slate-800">{{ durasiHari }} Hari</span>
+          </div>
+          <div v-if="form.type === 'cuti' && kuotaTerlampaui" class="alert alert-error">
+            <AlertCircle :size="15" class="shrink-0 mt-0.5" />
+            <p class="text-xs leading-relaxed">
+              Durasi ({{ durasiHari }} hari) melebihi sisa kuota cuti Anda ({{ sisaCuti }} hari). Pengajuan tetap bisa dikirim, namun kemungkinan akan ditolak HRD.
+            </p>
           </div>
 
           <div>
@@ -170,7 +207,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, Upload, AlertCircle, Send, CheckCircle2,
-  Stethoscope, FileText, Palmtree
+  Stethoscope, FileText, Palmtree, CalendarDays
 } from 'lucide-vue-next'
 import { storeAttendance } from '../api/attendance'
 import { getProfile } from '../api/profile'
@@ -206,7 +243,8 @@ const options = [
   }
 ]
 
-const form = ref({ type: 'sakit', startDate: '', endDate: '', reason: '', file: null as File | null })
+const todayStr = new Date().toISOString().split('T')[0]
+const form = ref({ type: 'sakit', startDate: todayStr, endDate: todayStr, reason: '', file: null as File | null })
 const fileName = ref('')
 const isSubmitting = ref(false)
 const isLoadingCuti = ref(true)
@@ -230,6 +268,43 @@ onMounted(async () => {
     isLoadingCuti.value = false
   }
 })
+
+const durasiHari = computed<number | null>(() => {
+  if (!form.value.startDate || !form.value.endDate) return null
+  const start = new Date(form.value.startDate)
+  const end = new Date(form.value.endDate)
+  const diffDays = Math.round((end.getTime() - start.getTime()) / 86400000) + 1
+  return diffDays > 0 ? diffDays : null
+})
+
+const kuotaTerlampaui = computed(() => {
+  if (form.value.type !== 'cuti' || sisaCuti.value === null || durasiHari.value === null) return false
+  return durasiHari.value > sisaCuti.value
+})
+
+const addDays = (base: Date, days: number) => {
+  const d = new Date(base)
+  d.setDate(d.getDate() + days)
+  return d.toISOString().split('T')[0]
+}
+
+const setQuickDate = (offsetDays: number) => {
+  const d = addDays(new Date(), offsetDays)
+  form.value.startDate = d
+  form.value.endDate = d
+}
+
+const isQuickDateActive = (offsetDays: number) => {
+  const d = addDays(new Date(), offsetDays)
+  return form.value.startDate === d && form.value.endDate === d
+}
+
+const onStartDateChange = () => {
+  // Kalau tanggal selesai jadi lebih awal dari tanggal mulai, samakan otomatis
+  if (form.value.endDate < form.value.startDate) {
+    form.value.endDate = form.value.startDate
+  }
+}
 
 const currentMeta = computed(() => {
   switch (form.value.type) {
@@ -304,6 +379,12 @@ const handleFile = (e: Event) => {
   const target = e.target as HTMLInputElement
   const file = target.files?.[0]
   if (!file) return
+  const valid = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf']
+  if (!valid.includes(file.type)) {
+    errorMsg.value = 'Format file tidak didukung. Gunakan JPG, PNG, atau PDF.'
+    target.value = ''
+    return
+  }
   if (file.size > 5 * 1024 * 1024) {
     errorMsg.value = 'Ukuran file maksimal 5MB!'
     target.value = ''
