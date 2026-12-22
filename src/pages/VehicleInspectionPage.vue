@@ -318,10 +318,10 @@ import { useRouter } from 'vue-router'
 import { useToast } from '../composables/useToast'
 import { getVehicles, getLastInspection, submitInspection, getInspectionHistory, type Vehicle } from '../api/vehicle'
 import BottomNav from '../components/BottomNav.vue'
-import { 
-import { getErrorMessage } from '../utils/errorMessage'
+import {
   ArrowLeft, Calendar, CheckCircle2, History, ChevronRight, X as CloseIcon, Info
 } from 'lucide-vue-next'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 const { showToast } = useToast()
