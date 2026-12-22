@@ -80,6 +80,15 @@ export const storeAttendance = (payload: StoreAttendancePayload) => {
 }
 
 /**
+ * Batalkan pengajuan Sakit/Izin/Cuti milik sendiri (hanya untuk tanggal
+ * hari ini atau yang akan datang — riwayat yang sudah lewat tidak bisa dibatalkan).
+ * DELETE /api/v1/auth/attendance/{id}
+ */
+export const cancelAttendance = (id: number) => {
+  return api.delete<{ success: boolean; message: string }>(`/auth/attendance/${id}`)
+}
+
+/**
  * Ambil daftar lokasi absen yang diizinkan untuk user
  * GET /api/v1/auth/locations
  */

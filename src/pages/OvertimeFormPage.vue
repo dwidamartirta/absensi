@@ -22,7 +22,7 @@
         <div class="alert alert-warning">
           <Clock :size="16" class="shrink-0 mt-0.5" />
           <p class="text-xs leading-relaxed">
-            Pengajuan lembur hanya dapat dilakukan untuk <strong>hari ini atau kemarin</strong>. Durasi dihitung otomatis dari jam mulai dan selesai.
+            Pengajuan lembur hanya dapat dilakukan untuk <strong>hari ini atau kemarin</strong>. Durasi dihitung otomatis dari jam mulai dan selesai — lembur yang <strong>melewati tengah malam</strong> (mis. mulai 22:00 selesai 02:00) juga didukung.
           </p>
         </div>
 
@@ -94,13 +94,16 @@
           <div v-if="calculatedDuration !== null" class="flex items-center justify-between rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3">
             <div class="flex items-center gap-2">
               <Timer :size="15" class="text-amber-500" />
-              <span class="text-xs font-semibold text-slate-600">Estimasi Durasi</span>
+              <span class="text-xs font-semibold text-slate-600">
+                Estimasi Durasi
+                <span v-if="crossesMidnight" class="block text-[9px] font-bold text-amber-500 uppercase tracking-wider mt-0.5">Lintas Tengah Malam (+1 Hari)</span>
+              </span>
             </div>
             <span class="text-sm font-black text-amber-600">{{ calculatedDuration }} Jam</span>
           </div>
           <div v-else-if="form.start_time && form.end_time" class="alert alert-error">
             <AlertCircle :size="15" class="shrink-0" />
-            <span class="text-xs font-semibold">Jam selesai harus lebih dari jam mulai</span>
+            <span class="text-xs font-semibold">{{ durationErrorMessage }}</span>
           </div>
         </section>
 
@@ -211,19 +214,45 @@ const isDurationActive = (hours: number) => {
   if (!form.value.start_time || !form.value.end_time) return false
   const [sh, sm] = form.value.start_time.split(':').map(Number)
   const [eh, em] = form.value.end_time.split(':').map(Number)
-  const diff = (eh * 60 + em) - (sh * 60 + sm)
+  let diff = (eh * 60 + em) - (sh * 60 + sm)
+  if (diff <= 0) diff += 24 * 60 // lintas tengah malam
   return diff === hours * 60
 }
 
-const calculatedDuration = computed<string | null>(() => {
+const MAX_OVERTIME_MINUTES = 16 * 60
+
+// Selisih menit jam mulai → jam selesai, dengan asumsi lintas tengah malam
+// kalau jam selesai <= jam mulai (konsisten dengan logika backend).
+const rawDiffMinutes = computed<number | null>(() => {
   if (!form.value.start_time || !form.value.end_time) return null
   const [sh, sm] = form.value.start_time.split(':').map(Number)
   const [eh, em] = form.value.end_time.split(':').map(Number)
-  const diff = (eh * 60 + em) - (sh * 60 + sm)
-  if (diff <= 0) return null
+  let diff = (eh * 60 + em) - (sh * 60 + sm)
+  if (diff <= 0) diff += 24 * 60
+  return diff
+})
+
+const crossesMidnight = computed<boolean>(() => {
+  if (!form.value.start_time || !form.value.end_time) return false
+  const [sh, sm] = form.value.start_time.split(':').map(Number)
+  const [eh, em] = form.value.end_time.split(':').map(Number)
+  return (eh * 60 + em) <= (sh * 60 + sm)
+})
+
+const calculatedDuration = computed<string | null>(() => {
+  const diff = rawDiffMinutes.value
+  if (diff === null || diff <= 0 || diff > MAX_OVERTIME_MINUTES) return null
   const hours = Math.floor(diff / 60)
   const mins = diff % 60
   return mins > 0 ? `${hours}j ${mins}m` : `${hours}`
+})
+
+const durationErrorMessage = computed<string>(() => {
+  const diff = rawDiffMinutes.value
+  if (diff !== null && diff > MAX_OVERTIME_MINUTES) {
+    return `Durasi lembur maksimal 16 jam. Periksa kembali jam mulai dan selesai.`
+  }
+  return 'Jam selesai tidak boleh sama dengan jam mulai.'
 })
 
 const handleFile = (e: Event) => {
@@ -250,7 +279,7 @@ const handleSubmit = async () => {
   if (isSubmitting.value) return
   errorMessage.value = ''
   if (calculatedDuration.value === null) {
-    errorMessage.value = 'Jam selesai harus lebih dari jam mulai.'
+    errorMessage.value = durationErrorMessage.value
     return
   }
   if (form.value.reason.trim().length < 10) {

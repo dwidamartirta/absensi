@@ -12,6 +12,7 @@ export interface OvertimeRecord {
   status: 'pending' | 'approved' | 'rejected'
   approved_by: number | null
   approved_at: string | null
+  rejection_reason?: string | null
   created_at: string
 }
 
@@ -104,11 +105,12 @@ export const approveOvertime = (id: number) => {
 }
 
 /**
- * Reject pengajuan lembur
+ * Reject pengajuan lembur. Alasan bersifat opsional.
  * POST /api/v1/auth/overtime/{id}/reject
  */
-export const rejectOvertime = (id: number) => {
+export const rejectOvertime = (id: number, reason?: string) => {
   return api.post<{ success: boolean; message: string }>(
-    `/auth/overtime/${id}/reject`
+    `/auth/overtime/${id}/reject`,
+    reason ? { reason } : {}
   )
 }

@@ -191,6 +191,17 @@
             </div>
           </div>
 
+          <button
+            v-if="canCancel(selectedItem)"
+            @click="handleCancel"
+            :disabled="isCancelling"
+            class="mt-5 mb-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-rose-200 py-3.5 text-sm font-bold text-rose-500 hover:bg-rose-50 transition-all disabled:opacity-60"
+          >
+            <span v-if="isCancelling" class="h-4 w-4 animate-spin rounded-full border-2 border-rose-400 border-t-transparent"></span>
+            <Trash2 v-else :size="15" />
+            {{ isCancelling ? 'Membatalkan...' : 'Batalkan Pengajuan' }}
+          </button>
+
           <button @click="closeModal" class="mt-5 w-full rounded-2xl bg-slate-900 py-4 text-sm font-bold text-white hover:bg-slate-800 active:scale-[0.98] transition-all">
             Tutup Detail
           </button>
@@ -204,11 +215,11 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { ArrowLeft, Filter, ChevronRight, X, MapPin, ChevronDown, Clock3, FileText, ExternalLink } from 'lucide-vue-next'
+import { ArrowLeft, Filter, ChevronRight, X, MapPin, ChevronDown, Clock3, FileText, ExternalLink, Trash2 } from 'lucide-vue-next'
 import BottomNav from '../components/BottomNav.vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { getAttendanceHistory } from '../api/attendance'
+import { getAttendanceHistory, cancelAttendance } from '../api/attendance'
 import { useToast } from '../composables/useToast'
 import { getErrorMessage } from '../utils/errorMessage'
 import type { AttendanceRecord } from '../api/attendance'
@@ -332,7 +343,34 @@ const formatJam = (timeStr: string | null) => timeStr ? timeStr.substring(0, 5) 
 
 const isModalOpen = ref(false)
 const selectedItem = ref<AttendanceRecord | null>(null)
+const isCancelling = ref(false)
 let detailMap: L.Map | null = null
+
+// Hanya pengajuan Sakit/Izin/Cuti untuk tanggal hari ini atau yang akan datang
+// yang boleh dibatalkan sendiri (riwayat yang sudah lewat tidak bisa diutak-atik lagi).
+const canCancel = (item: AttendanceRecord | null) => {
+  if (!item) return false
+  const status = (item.status || '').toLowerCase()
+  if (!['sakit', 'izin', 'cuti', 'sick', 'permit', 'leave'].includes(status)) return false
+  const todayStr = new Date().toISOString().split('T')[0]
+  return item.date >= todayStr
+}
+
+const handleCancel = async () => {
+  if (!selectedItem.value || isCancelling.value) return
+  if (!confirm('Yakin ingin membatalkan pengajuan ini?')) return
+  isCancelling.value = true
+  try {
+    await cancelAttendance(selectedItem.value.id)
+    allHistory.value = allHistory.value.filter(i => i.id !== selectedItem.value!.id)
+    showToast('Pengajuan berhasil dibatalkan.', 'success')
+    closeModal()
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal membatalkan pengajuan.'), 'error')
+  } finally {
+    isCancelling.value = false
+  }
+}
 
 const openDetail = async (item: AttendanceRecord) => {
   selectedItem.value = item

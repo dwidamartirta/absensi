@@ -152,6 +152,11 @@
             <p class="text-sm leading-relaxed text-slate-700 font-medium whitespace-pre-line">{{ selectedItem?.reason || '-' }}</p>
           </div>
 
+          <div v-if="selectedItem?.status === 'rejected' && selectedItem?.rejection_reason" class="card p-3.5 mb-3 bg-rose-50 border-rose-100">
+            <p class="info-row-label mb-1.5 text-rose-500">Alasan Penolakan</p>
+            <p class="text-sm leading-relaxed text-rose-700 font-medium whitespace-pre-line">{{ selectedItem.rejection_reason }}</p>
+          </div>
+
           <div v-if="selectedItem?.attachment" class="card p-3.5 mb-3">
             <p class="info-row-label mb-2">Dokumen Lampiran</p>
             <a :href="getAttachmentUrl(selectedItem.attachment)" target="_blank" rel="noopener noreferrer"

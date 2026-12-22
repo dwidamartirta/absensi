@@ -343,6 +343,11 @@
             <p class="text-sm leading-relaxed text-slate-700 font-medium whitespace-pre-line">{{ selectedItem?.reason || '-' }}</p>
           </div>
 
+          <div v-if="selectedItem?.status === 'rejected' && selectedItem?.rejection_reason" class="card p-3.5 mb-3 bg-rose-50 border-rose-100">
+            <p class="info-row-label mb-1.5 text-rose-500">Alasan Penolakan</p>
+            <p class="text-sm leading-relaxed text-rose-700 font-medium whitespace-pre-line">{{ selectedItem.rejection_reason }}</p>
+          </div>
+
           <div v-if="selectedItem?.attachment" class="card p-3.5 mb-3">
             <p class="info-row-label mb-2">Dokumen Lampiran</p>
             <a :href="getAttachmentUrl(selectedItem.attachment)" target="_blank" rel="noopener noreferrer"
@@ -419,6 +424,12 @@
               <p class="text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-line">{{ selectedApprovalItem?.reason || '-' }}</p>
             </div>
 
+            <!-- Alasan Penolakan -->
+            <div v-if="selectedApprovalItem?.status === 'rejected' && selectedApprovalItem?.rejection_reason" class="bg-rose-50 rounded-2xl p-3.5 border border-rose-100">
+              <p class="text-[10px] font-bold uppercase text-rose-500 mb-1">Alasan Penolakan</p>
+              <p class="text-xs text-rose-700 leading-relaxed font-medium whitespace-pre-line">{{ selectedApprovalItem.rejection_reason }}</p>
+            </div>
+
             <!-- Attachment -->
             <div v-if="selectedApprovalItem?.attachment" class="bg-slate-50 rounded-2xl p-3.5 border border-slate-100">
               <p class="text-[10px] font-bold uppercase text-slate-400 mb-2">Dokumen Lampiran</p>
@@ -458,6 +469,56 @@
           <button @click="closeApprovalModal" class="w-full py-3 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 active:scale-[0.98] transition-all">
             Tutup
           </button>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ============================================ -->
+    <!-- MODAL: Alasan Penolakan (Opsional)           -->
+    <!-- ============================================ -->
+    <Transition name="modal">
+      <div v-if="isRejectModalOpen" class="modal-overlay" @click.self="closeRejectModal">
+        <div class="w-full max-w-md rounded-[24px] bg-white p-6 shadow-2xl relative border border-slate-100">
+          <button @click="closeRejectModal" class="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors">
+            <X :size="16" />
+          </button>
+
+          <div class="mb-4 pr-8">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-rose-500">Tolak Pengajuan Lembur</p>
+            <h3 class="text-base font-bold text-slate-900 mt-1">{{ itemToReject?.employee_name }}</h3>
+            <p class="text-xs text-slate-400 font-medium mt-0.5">{{ itemToReject ? formatFullDate(itemToReject.date) : '' }}</p>
+          </div>
+
+          <label class="label">
+            Alasan Penolakan
+            <span class="text-slate-400 font-normal normal-case tracking-normal ml-1">(Opsional)</span>
+          </label>
+          <textarea
+            v-model="rejectReasonText"
+            rows="3"
+            maxlength="500"
+            placeholder="Contoh: Jam kerja lembur tumpang tindih dengan jadwal shift. (boleh dikosongkan)"
+            class="input-base resize-none"
+          ></textarea>
+
+          <div class="flex gap-2 mt-4">
+            <button
+              @click="closeRejectModal"
+              :disabled="isProcessing"
+              class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 active:scale-[0.98] transition-all disabled:opacity-60"
+            >
+              Batal
+            </button>
+            <button
+              @click="confirmReject"
+              :disabled="isProcessing"
+              class="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 active:scale-[0.98] transition-all disabled:opacity-60 shadow-sm"
+            >
+              <span v-if="isProcessing" class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+              <X v-else :size="15" />
+              Tolak Sekarang
+            </button>
+          </div>
         </div>
       </div>
     </Transition>
@@ -683,22 +744,27 @@ const closeApprovalModal = () => {
   setTimeout(() => { selectedApprovalItem.value = null }, 300)
 }
 
-const processApproval = async (item: ApprovalOvertimeRecord, action: 'approve' | 'reject') => {
+const processApproval = async (item: ApprovalOvertimeRecord, action: 'approve' | 'reject', reason?: string) => {
   isProcessing.value = true
   processAction.value = action
   try {
     if (action === 'approve') {
       await approveOvertime(item.id)
     } else {
-      await rejectOvertime(item.id)
+      await rejectOvertime(item.id, reason)
     }
     // Update local data
     const idx = approvalList.value.findIndex(i => i.id === item.id)
     if (idx !== -1) {
-      approvalList.value[idx] = { ...approvalList.value[idx], status: action === 'approve' ? 'approved' : 'rejected' }
+      approvalList.value[idx] = {
+        ...approvalList.value[idx],
+        status: action === 'approve' ? 'approved' : 'rejected',
+        rejection_reason: action === 'reject' ? (reason || null) : approvalList.value[idx].rejection_reason,
+      }
     }
     showToast(action === 'approve' ? 'Pengajuan lembur disetujui' : 'Pengajuan lembur ditolak', 'success')
     closeApprovalModal()
+    closeRejectModal()
   } catch (e: any) {
     showToast(getErrorMessage(e, 'Gagal memproses pengajuan lembur.'), 'error')
   } finally {
@@ -710,8 +776,31 @@ const handleQuickApprove = (item: ApprovalOvertimeRecord) => {
   if (confirm(`Setujui lembur ${item.employee_name}?`)) processApproval(item, 'approve')
 }
 
+// Alasan penolakan OPSIONAL — buka modal kecil dulu, approver boleh langsung
+// klik "Tolak Sekarang" tanpa mengisi apa pun.
+const isRejectModalOpen = ref(false)
+const itemToReject = ref<ApprovalOvertimeRecord | null>(null)
+const rejectReasonText = ref('')
+
+const openRejectModal = (item: ApprovalOvertimeRecord) => {
+  itemToReject.value = item
+  rejectReasonText.value = ''
+  isRejectModalOpen.value = true
+}
+
+const closeRejectModal = () => {
+  isRejectModalOpen.value = false
+  itemToReject.value = null
+  rejectReasonText.value = ''
+}
+
+const confirmReject = () => {
+  if (!itemToReject.value) return
+  processApproval(itemToReject.value, 'reject', rejectReasonText.value.trim() || undefined)
+}
+
 const handleQuickReject = (item: ApprovalOvertimeRecord) => {
-  if (confirm(`Tolak lembur ${item.employee_name}?`)) processApproval(item, 'reject')
+  openRejectModal(item)
 }
 
 const handleModalApprove = () => {
@@ -719,7 +808,7 @@ const handleModalApprove = () => {
 }
 
 const handleModalReject = () => {
-  if (selectedApprovalItem.value) processApproval(selectedApprovalItem.value, 'reject')
+  if (selectedApprovalItem.value) openRejectModal(selectedApprovalItem.value)
 }
 
 // =========================================================================
