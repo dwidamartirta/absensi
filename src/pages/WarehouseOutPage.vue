@@ -183,8 +183,8 @@ const fetchStock = async () => {
   try {
     const res = await getWarehouseStock()
     stocks.value = res.data.data
-  } catch {
-    showToast('Gagal memuat stok aktif.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal memuat stok aktif.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -316,8 +316,7 @@ const handleSubmit = async () => {
     showToast('Barang keluar berhasil dicatat!', 'success')
     router.replace('/gudang')
   } catch (err: any) {
-    const msg = err.response?.data?.message || 'Gagal menyimpan data.'
-    showToast(msg, 'error')
+    showToast(getErrorMessage(err, 'Gagal menyimpan barang keluar.'), 'error')
   } finally {
     isSubmitting.value = false
   }

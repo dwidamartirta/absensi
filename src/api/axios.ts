@@ -2,6 +2,7 @@ import axios from 'axios'
 import type { InternalAxiosRequestConfig, AxiosResponse, AxiosError } from 'axios'
 import { setServerTimeDrift } from '../utils/security'
 import { useLoadingStore } from '../stores/loadingStore'
+import { useToast } from '../composables/useToast'
 
 // Extended Axios Request Config interface for Queue & Loading options
 export interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
@@ -123,10 +124,30 @@ export const markTokenRefreshed = () => {
   localStorage.setItem('auth_token_refreshed_at', String(Date.now()))
 }
 
-const forceLogout = () => {
+let isLoggingOut = false
+
+const forceLogout = (message = 'Sesi Anda telah berakhir. Silakan login kembali.') => {
+  // Cegah dipanggil berkali-kali (mis. beberapa request 401 bersamaan)
+  if (isLoggingOut) return
+  if (window.location.pathname === '/login') return
+
+  const alreadyLoggedOut = !localStorage.getItem('auth_token')
+  isLoggingOut = true
+
   localStorage.removeItem('auth_token')
   localStorage.removeItem('auth_user')
   localStorage.removeItem('auth_token_refreshed_at')
+  stopSilentRefreshScheduler()
+
+  if (!alreadyLoggedOut) {
+    try {
+      const { showToast } = useToast()
+      showToast(message, 'error')
+    } catch {
+      // no-op kalau toast tidak bisa dipanggil (mis. terlalu awal sebelum app mount)
+    }
+  }
+
   window.location.href = '/login'
 }
 
@@ -201,7 +222,16 @@ api.interceptors.response.use(
       const isLoginRequest = originalRequest.url?.includes('/auth/login')
       const isRefreshRequest = originalRequest.url?.includes('/auth/refresh')
 
-      if (!isLoginRequest && !isRefreshRequest) {
+      // Refresh token sendiri yang ditolak (401) = sesi benar-benar tidak valid lagi.
+      // Jangan dibiarkan diam-diam, langsung paksa logout & redirect ke /login.
+      if (isRefreshRequest) {
+        processTokenQueue(error, null)
+        forceLogout('Sesi Anda tidak valid. Silakan login kembali.')
+        finalizeRequestState(originalRequest)
+        return Promise.reject(error)
+      }
+
+      if (!isLoginRequest) {
         if (isRefreshing) {
           return new Promise((resolve, reject) => {
             failedQueue.push({ resolve, reject })
@@ -280,8 +310,14 @@ export const startSilentRefreshScheduler = () => {
           localStorage.setItem('auth_user', JSON.stringify(userData))
         }
         console.log('[Auth] Token silently refreshed')
-      } catch {
-        console.warn('[Auth] Silent refresh failed — user may need to re-login on next API call')
+      } catch (err) {
+        const refreshErr = err as AxiosError
+        if (refreshErr?.response?.status === 401) {
+          // Sesi sudah tidak valid di server (revoked/expired) -> paksa login ulang sekarang juga
+          forceLogout('Sesi Anda telah berakhir. Silakan login kembali.')
+        } else {
+          console.warn('[Auth] Silent refresh failed — akan dicoba lagi nanti (kemungkinan masalah jaringan)')
+        }
       }
     }
   }, REFRESH_INTERVAL_MS)

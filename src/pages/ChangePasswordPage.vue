@@ -91,6 +91,7 @@ import { useRouter } from 'vue-router'
 import { useToast } from '../composables/useToast'
 import { changePassword } from '../api/profile'
 import { ArrowLeft, ShieldAlert, Eye, EyeOff, ShieldCheck } from 'lucide-vue-next'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -118,14 +119,7 @@ const handleSubmit = async () => {
     showToast('Kata sandi berhasil diperbarui!', 'success')
     setTimeout(() => router.push('/profile'), 1200)
   } catch (error: any) {
-    let msg = 'Gagal memperbarui kata sandi.'
-    if (error.response?.data?.errors) {
-      const firstKey = Object.keys(error.response.data.errors)[0]
-      msg = error.response.data.errors[firstKey][0]
-    } else {
-      msg = error.response?.data?.message || msg
-    }
-    showToast(msg, 'error')
+    showToast(getErrorMessage(error, 'Gagal memperbarui kata sandi.'), 'error')
   } finally {
     isSaving.value = false
   }

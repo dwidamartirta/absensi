@@ -564,6 +564,7 @@ import {
   syncAndTriggerPhoneReminders
 } from '../utils/phoneNotification'
 import { useToast } from '../composables/useToast'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const authStore = useAuthStore()
 const { showToast } = useToast()
@@ -647,6 +648,7 @@ onMounted(async () => {
     riwayatAbsensi.value = historyRes.data.data
   } catch (error) {
     console.error('Failed to load attendance data:', error)
+    showToast(getErrorMessage(error, 'Gagal memuat status & riwayat absensi.'), 'error')
   } finally {
     isLoadingRiwayat.value = false
   }

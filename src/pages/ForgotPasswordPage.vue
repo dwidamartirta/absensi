@@ -63,6 +63,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, KeyRound, Mail, AlertCircle } from 'lucide-vue-next'
 import { forgotPassword } from '../api/auth'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 const isLoading = ref(false)
@@ -88,13 +89,7 @@ const handleResetPassword = async () => {
       }
     })
   } catch (err: any) {
-    let msg = 'Gagal memproses permintaan reset kata sandi.'
-    if (err.response && err.response.data) {
-      msg = err.response.data.message || msg
-    } else if (err.request) {
-      msg = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.'
-    }
-    errorMessage.value = msg
+    errorMessage.value = getErrorMessage(err, 'Gagal memproses permintaan reset kata sandi.')
   } finally {
     isLoading.value = false
   }

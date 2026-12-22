@@ -333,6 +333,7 @@ import {
   ChevronDown, ChevronRight, CheckCircle2, Copy, RotateCcw, Check, AlertCircle, Upload,
 } from 'lucide-vue-next'
 import { getProfile, updateProfile, updateProfilePhoto, uploadKtp, type PersonalData } from '../api/profile'
+import { getErrorMessage } from '../utils/errorMessage'
 
 type Key = keyof PersonalData
 
@@ -528,8 +529,8 @@ const loadProfile = async () => {
     // Buka section pertama yang belum lengkap
     const firstIncomplete = sections.find(s => sectionFilled(s.key) < s.fields.length)
     openSection.value = firstIncomplete?.key ?? 'pribadi'
-  } catch {
-    showToast('Gagal memuat data profil.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal memuat data profil.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -561,7 +562,7 @@ const onKtpFileSelected = async (e: Event) => {
     showToast('Foto e-KTP berhasil disimpan!', 'success')
   } catch (err: any) {
     ktpPhotoUrl.value = prevUrl
-    showToast(err.response?.data?.message || 'Gagal mengunggah foto e-KTP.', 'error')
+    showToast(getErrorMessage(err, 'Gagal mengunggah foto e-KTP.'), 'error')
   } finally {
     isUploadingKtp.value = false
   }
@@ -600,7 +601,7 @@ const handleSubmit = async () => {
       if (sec) openSection.value = sec.key
       showToast(serverErrors[first][0], 'error')
     } else {
-      showToast(error.response?.data?.message || 'Gagal memperbarui data.', 'error')
+      showToast(getErrorMessage(error, 'Gagal memperbarui data profil.'), 'error')
     }
   } finally {
     isSaving.value = false
@@ -626,7 +627,7 @@ const onPhotoSelected = async (e: Event) => {
   } catch (error: any) {
     photoUrl.value = previous
     const errs = error.response?.data?.errors
-    showToast(errs?.photo?.[0] || error.response?.data?.message || 'Gagal mengunggah foto.', 'error')
+    showToast(errs?.photo?.[0] || getErrorMessage(error, 'Gagal mengunggah foto profil.'), 'error')
   } finally {
     isUploading.value = false
   }

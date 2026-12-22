@@ -162,6 +162,7 @@ import { getAbsentEmployees } from '../api/attendance'
 import type { AbsentEmployee } from '../api/attendance'
 import BottomNav from '../components/BottomNav.vue'
 import { useToast } from '../composables/useToast'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const { showToast } = useToast()
 
@@ -194,7 +195,7 @@ const fetchData = async () => {
     }
   } catch (err: any) {
     console.error('Failed to load absent employees:', err)
-    error.value = err?.response?.data?.message || 'Gagal terhubung dengan server.'
+    error.value = getErrorMessage(err, 'Gagal memuat daftar karyawan tidak masuk.')
   } finally {
     isLoading.value = false
   }
@@ -237,7 +238,7 @@ const copyNik = async (nik: string) => {
     await navigator.clipboard.writeText(nik)
     showToast('NIK berhasil disalin ke papan klip!', 'success')
   } catch (err) {
-    showToast('Gagal menyalin NIK.', 'error')
+    showToast('Gagal menyalin NIK ke papan klip. Coba salin manual.', 'error')
   }
 }
 </script>

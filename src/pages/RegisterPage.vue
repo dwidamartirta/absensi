@@ -219,6 +219,7 @@ import { useRouter } from 'vue-router'
 import { ChevronRight, Eye, EyeOff } from 'lucide-vue-next'
 import api from '../api/axios'
 import { useToast } from '../composables/useToast'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -291,14 +292,7 @@ const handleRegister = async () => {
       router.push('/login')
     }
   } catch (err: any) {
-    let msg = 'Registrasi gagal. Periksa kembali data Anda.'
-    if (err.response?.data?.errors) {
-      const firstKey = Object.keys(err.response.data.errors)[0]
-      msg = err.response.data.errors[firstKey][0]
-    } else {
-      msg = err.response?.data?.message || msg
-    }
-    showToast(msg, 'error')
+    showToast(getErrorMessage(err, 'Registrasi gagal. Periksa kembali data Anda.'), 'error')
   } finally {
     isLoading.value = false
   }

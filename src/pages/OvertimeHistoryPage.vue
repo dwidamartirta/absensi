@@ -189,6 +189,8 @@ import { ref, computed, onMounted } from 'vue'
 import { ArrowLeft, Filter, ChevronDown, ChevronRight, X, Clock3, FileText, ExternalLink, AlertCircle, Trash2 } from 'lucide-vue-next'
 import { getOvertimeList, cancelOvertime } from '../api/overtime'
 import type { OvertimeRecord } from '../api/overtime'
+import { useToast } from '../composables/useToast'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const formatMonth = (d: string) => new Date(d).toLocaleString('id-ID', { month: 'short' })
 const formatDateNum = (d: string) => new Date(d).getDate()
@@ -243,6 +245,8 @@ const filteredList = computed(() => {
   return allData.value.filter(i => filters.value.status.includes(i.status))
 })
 
+const { showToast } = useToast()
+
 const fetchData = async () => {
   isLoading.value = true
   loadError.value = ''
@@ -251,8 +255,8 @@ const fetchData = async () => {
     if (filters.value.month) { params.month = filters.value.month; params.year = filters.value.year }
     const res = await getOvertimeList(params)
     allData.value = res.data.data
-  } catch {
-    loadError.value = 'Gagal memuat data. Periksa koneksi Anda.'
+  } catch (err) {
+    loadError.value = getErrorMessage(err, 'Gagal memuat riwayat lembur.')
   } finally {
     isLoading.value = false
   }
@@ -279,7 +283,7 @@ const handleCancel = async () => {
     allData.value = allData.value.filter(i => i.id !== selectedItem.value!.id)
     closeModal()
   } catch (e: any) {
-    alert(e.response?.data?.message || 'Gagal membatalkan. Coba lagi.')
+    showToast(getErrorMessage(e, 'Gagal membatalkan pengajuan lembur.'), 'error')
   } finally {
     isCancelling.value = false
   }

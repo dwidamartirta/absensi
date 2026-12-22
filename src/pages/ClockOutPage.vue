@@ -138,6 +138,7 @@ import 'leaflet/dist/leaflet.css'
 import { storeAttendance, getLocations } from '../api/attendance'
 import { getProfile } from '../api/profile'
 import { runQuickAudit, runSecurityAudit, type GPSMeasurement } from '../utils/security'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 
@@ -481,7 +482,7 @@ const handleClockOut = async () => {
       }
     })
   } catch (err: any) {
-    const message = err.response?.data?.message || 'Gagal menyimpan absensi. Coba lagi.'
+    const message = getErrorMessage(err, 'Gagal menyimpan absensi pulang. Coba lagi.')
     router.push({
       path: '/feedback',
       query: { status: 'error', title: 'Absen Gagal', message, btn: 'Coba Lagi' }

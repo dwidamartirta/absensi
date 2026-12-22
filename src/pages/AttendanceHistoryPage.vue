@@ -209,6 +209,8 @@ import BottomNav from '../components/BottomNav.vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { getAttendanceHistory } from '../api/attendance'
+import { useToast } from '../composables/useToast'
+import { getErrorMessage } from '../utils/errorMessage'
 import type { AttendanceRecord } from '../api/attendance'
 
 const getAttachmentUrl = (path: string) => {
@@ -258,6 +260,7 @@ const setPreset = (type: '7days' | 'thisMonth') => {
 }
 
 const allHistory = ref<AttendanceRecord[]>([])
+const { showToast } = useToast()
 
 const fetchHistory = async () => {
   isLoading.value = true
@@ -268,8 +271,9 @@ const fetchHistory = async () => {
       status: filters.value.status.length > 0 ? filters.value.status.join(',') : undefined,
     })
     allHistory.value = response.data.data
-  } catch {
+  } catch (err) {
     allHistory.value = []
+    showToast(getErrorMessage(err, 'Gagal memuat riwayat absensi.'), 'error')
   } finally {
     isLoading.value = false
   }

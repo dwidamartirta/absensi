@@ -319,6 +319,7 @@ import { useToast } from '../composables/useToast'
 import { getVehicles, getLastInspection, submitInspection, getInspectionHistory, type Vehicle } from '../api/vehicle'
 import BottomNav from '../components/BottomNav.vue'
 import { 
+import { getErrorMessage } from '../utils/errorMessage'
   ArrowLeft, Calendar, CheckCircle2, History, ChevronRight, X as CloseIcon, Info
 } from 'lucide-vue-next'
 
@@ -378,7 +379,7 @@ const fetchData = async () => {
     // Ambil riwayat juga
     fetchHistory()
   } catch (error) {
-    showToast('Gagal memuat daftar kendaraan.', 'error')
+    showToast(getErrorMessage(error, 'Gagal memuat daftar kendaraan.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -462,7 +463,7 @@ const handleSubmit = async () => {
     showToast('Laporan berhasil disimpan!', 'success')
     router.push('/absensi')
   } catch (error) {
-    showToast('Gagal menyimpan laporan.', 'error')
+    showToast(getErrorMessage(error, 'Gagal menyimpan laporan pemeriksaan kendaraan.'), 'error')
   } finally {
     isSaving.value = false
   }

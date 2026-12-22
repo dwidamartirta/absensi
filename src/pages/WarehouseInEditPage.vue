@@ -338,8 +338,8 @@ const fetchTransaction = async () => {
       showToast('Transaksi tidak ditemukan.', 'error')
       router.replace('/gudang')
     }
-  } catch {
-    showToast('Gagal memuat rincian transaksi.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal memuat rincian transaksi.'), 'error')
   } finally {
     isLoadingData.value = false
   }
@@ -490,8 +490,7 @@ const handleSubmit = async () => {
     showToast('Transaksi limbah masuk berhasil diperbarui!', 'success')
     router.replace('/gudang')
   } catch (err: any) {
-    const msg = err.response?.data?.message || 'Gagal memperbarui transaksi.'
-    showToast(msg, 'error')
+    showToast(getErrorMessage(err, 'Gagal memperbarui transaksi limbah masuk.'), 'error')
   } finally {
     isSubmitting.value = false
   }

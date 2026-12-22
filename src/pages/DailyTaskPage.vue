@@ -268,6 +268,7 @@ import { getDailyTasks, updateTaskStatus, type DailyTask } from '../api/dailyTas
 import { useToast } from '../composables/useToast'
 import BottomNav from '../components/BottomNav.vue'
 import { 
+import { getErrorMessage } from '../utils/errorMessage'
   ArrowLeft, Truck, ClipboardList, CreditCard, Tag, X, User, Users,
   Calendar, Filter, RotateCcw
 } from 'lucide-vue-next'
@@ -324,7 +325,7 @@ const fetchData = async () => {
     tasks.value = res.data.data
   } catch (error) {
     console.error('Failed to fetch tasks:', error)
-    showToast('Gagal memuat tugas harian.', 'error')
+    showToast(getErrorMessage(error, 'Gagal memuat tugas harian.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -336,7 +337,7 @@ const handleUpdateStatus = async (id: number, status: string) => {
     showToast('Status tugas diperbarui.', 'success')
     fetchData()
   } catch (error) {
-    showToast('Gagal memperbarui status.', 'error')
+    showToast(getErrorMessage(error, 'Gagal memperbarui status tugas.'), 'error')
   }
 }
 

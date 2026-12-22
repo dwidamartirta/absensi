@@ -298,8 +298,8 @@ const fetchStock = async () => {
   try {
     const res = await getWarehouseStock(searchQuery.value)
     stocks.value = res.data.data
-  } catch {
-    showToast('Gagal mengambil data stok.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal mengambil data stok.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -310,8 +310,8 @@ const fetchHistoryIn = async () => {
   try {
     const res = await getWarehouseInHistory()
     historyIn.value = res.data.data
-  } catch {
-    showToast('Gagal mengambil riwayat masuk.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal mengambil riwayat barang masuk.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -322,8 +322,8 @@ const fetchHistoryOut = async () => {
   try {
     const res = await getWarehouseOutHistory()
     historyOut.value = res.data.data
-  } catch {
-    showToast('Gagal mengambil riwayat keluar.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal mengambil riwayat barang keluar.'), 'error')
   } finally {
     isLoading.value = false
   }

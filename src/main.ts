@@ -4,10 +4,12 @@ import App from './App.vue'
 import router from './router'
 import './assets/main.css'
 import { startSilentRefreshScheduler } from './api/axios'
+import { useAuthStore } from './stores/authStore'
 
 const app = createApp(App)
+const pinia = createPinia()
 
-app.use(createPinia())
+app.use(pinia)
 app.use(router)
 
 app.mount('#app')
@@ -16,6 +18,14 @@ app.mount('#app')
 // agar sesi tetap hidup tanpa perlu login ulang
 if (localStorage.getItem('auth_token')) {
   startSilentRefreshScheduler()
+
+  // Validasi sesi segera saat app dibuka. Kalau token di localStorage ternyata
+  // sudah invalid/expired/dicabut di server, request ini akan kena 401 dan
+  // interceptor axios otomatis mencoba refresh lalu memaksa logout + redirect
+  // ke /login kalau memang sesi sudah tidak sah -- tanpa menunggu user
+  // melakukan aksi lain dulu.
+  const authStore = useAuthStore(pinia)
+  authStore.fetchMe()
 }
 
 // Register Service Worker for PWA (High Performance Loading)

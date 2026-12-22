@@ -156,6 +156,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Clock, CalendarDays, Timer, FileText, Upload, CheckCircle2, AlertCircle, Send } from 'lucide-vue-next'
 import { storeOvertime } from '../api/overtime'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 const today = new Date().toISOString().split('T')[0]
@@ -230,7 +231,7 @@ const handleSubmit = async () => {
     })
     router.push({ path: '/feedback', query: { status: 'success', title: 'Lembur Diajukan', message: res.data.message || 'Pengajuan lembur Anda sedang menunggu persetujuan HRD.', btn: 'Kembali ke Beranda', redirect: '/absensi' } })
   } catch (error: any) {
-    errorMessage.value = error.response?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.'
+    errorMessage.value = getErrorMessage(error, 'Gagal mengajukan lembur.')
   } finally {
     isSubmitting.value = false
   }

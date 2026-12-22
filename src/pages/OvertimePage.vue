@@ -487,6 +487,7 @@ import BottomNav from '../components/BottomNav.vue'
 import { useAuthStore } from '../stores/authStore'
 import { getOvertimeList, cancelOvertime, getApprovalList, approveOvertime, rejectOvertime } from '../api/overtime'
 import type { OvertimeRecord, ApprovalOvertimeRecord } from '../api/overtime'
+import { getErrorMessage } from '../utils/errorMessage'
 
 // =========================================================================
 // Auth & Role Detection
@@ -699,7 +700,7 @@ const processApproval = async (item: ApprovalOvertimeRecord, action: 'approve' |
     showToast(action === 'approve' ? 'Pengajuan lembur disetujui' : 'Pengajuan lembur ditolak', 'success')
     closeApprovalModal()
   } catch (e: any) {
-    showToast(e.response?.data?.message || 'Terjadi kesalahan.', 'error')
+    showToast(getErrorMessage(e, 'Gagal memproses pengajuan lembur.'), 'error')
   } finally {
     isProcessing.value = false
   }

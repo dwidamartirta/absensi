@@ -223,6 +223,7 @@ import BottomNav from '../components/BottomNav.vue'
 import { useAuthStore } from '../stores/authStore'
 import { getProfile } from '../api/profile'
 import { useToast } from '../composables/useToast'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -266,8 +267,8 @@ onMounted(async () => {
   try {
     const res = await getProfile()
     profile.value = res.data.data
-  } catch {
-    showToast('Gagal memuat profil.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal memuat profil.'), 'error')
   } finally {
     isLoading.value = false
   }
@@ -279,8 +280,8 @@ const handleLogout = async () => {
   try {
     await authStore.logout()
     router.replace('/login')
-  } catch {
-    showToast('Gagal logout. Coba lagi.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal logout.'), 'error')
   } finally {
     isLoggingOut.value = false
   }

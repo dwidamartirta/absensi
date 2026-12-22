@@ -301,8 +301,8 @@ const fetchDropdowns = async () => {
     const [cRes, iRes] = await Promise.all([getWarehouseClients(), getWarehouseItems()])
     clients.value = cRes.data.data
     itemTemplates.value = iRes.data.data
-  } catch {
-    showToast('Gagal memuat daftar template/klien.', 'error')
+  } catch (err) {
+    showToast(getErrorMessage(err, 'Gagal memuat daftar template/klien.'), 'error')
   }
 }
 
@@ -444,8 +444,7 @@ const handleSubmit = async () => {
     showToast('Barang masuk berhasil dicatat!', 'success')
     router.replace('/gudang')
   } catch (err: any) {
-    const msg = err.response?.data?.message || 'Gagal menyimpan data.'
-    showToast(msg, 'error')
+    showToast(getErrorMessage(err, 'Gagal menyimpan barang masuk.'), 'error')
   } finally {
     isSubmitting.value = false
   }

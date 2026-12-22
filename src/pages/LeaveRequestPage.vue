@@ -174,6 +174,7 @@ import {
 } from 'lucide-vue-next'
 import { storeAttendance } from '../api/attendance'
 import { getProfile } from '../api/profile'
+import { getErrorMessage } from '../utils/errorMessage'
 
 const route = useRoute()
 const router = useRouter()
@@ -337,8 +338,7 @@ const handleSubmit = async () => {
     })
     router.push({ path: '/feedback', query: { status: 'success', title: 'Pengajuan Terkirim', message: 'Permohonan Anda berhasil dicatat dan sedang menunggu proses HRD.', btn: 'Kembali ke Beranda', redirect: '/absensi' } })
   } catch (error: any) {
-    const message = error.response?.data?.message || 'Terjadi kesalahan saat mengirim data. Coba lagi.'
-    errorMsg.value = message
+    errorMsg.value = getErrorMessage(error, 'Gagal mengirim pengajuan ketidakhadiran.')
   } finally {
     isSubmitting.value = false
   }
