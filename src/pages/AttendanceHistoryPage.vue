@@ -129,7 +129,7 @@
 
           <div class="mb-5 pr-10">
             <p class="text-[10px] font-bold uppercase tracking-widest text-blue-600">Detail Kehadiran</p>
-            <h3 class="text-base font-bold text-slate-900 mt-1">{{ formatHari(selectedItem?.date ?? '') }}, {{ selectedItem?.date }}</h3>
+            <h3 class="text-base font-bold text-slate-900 mt-1">{{ formatHari(selectedItem?.date ?? '') }}, {{ formatTanggalLengkap(selectedItem?.date ?? '') }}</h3>
             <span class="badge mt-2" :class="getStatusBadgeClass(selectedItem?.status ?? '')">{{ getStatusLabel(selectedItem?.status ?? '') }}</span>
           </div>
 
@@ -339,6 +339,7 @@ const getStatusLabel = (status: string) => {
 const formatMonth = (dateStr: string) => new Date(dateStr).toLocaleString('id-ID', { month: 'short' })
 const formatDate = (dateStr: string) => new Date(dateStr).getDate()
 const formatHari = (dateStr: string) => new Date(dateStr).toLocaleString('id-ID', { weekday: 'long' })
+const formatTanggalLengkap = (dateStr: string) => dateStr ? new Date(dateStr).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-'
 const formatJam = (timeStr: string | null) => timeStr ? timeStr.substring(0, 5) : '--:--'
 
 const isModalOpen = ref(false)
