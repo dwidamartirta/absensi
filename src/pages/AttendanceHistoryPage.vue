@@ -102,8 +102,11 @@
                   <span class="h-1 w-1 rounded-full bg-slate-300"></span>
                   <span class="badge" :class="getStatusBadgeClass(item.status)">{{ getStatusLabel(item.status) }}</span>
                 </div>
-                <p v-if="!['sakit','izin','cuti','sick','permit','leave'].includes(item.status)" class="mt-0.5 text-xs font-medium text-slate-400">
+                <p v-if="!['sakit','izin','cuti','sick','permit','leave','libur'].includes(item.status)" class="mt-0.5 text-xs font-medium text-slate-400">
                   {{ formatJam(item.time_in) }} - {{ formatJam(item.time_out) }}
+                </p>
+                <p v-else-if="item.status === 'libur'" class="mt-0.5 text-xs font-medium text-sky-600">
+                  {{ item.attendance_detail || 'Hari Libur' }}
                 </p>
               </div>
             </div>
@@ -145,7 +148,7 @@
           </div>
 
           <div class="space-y-3">
-            <template v-if="!['sakit','izin','cuti','sick','permit','leave'].includes(selectedItem?.status ?? '')">
+            <template v-if="!['sakit','izin','cuti','sick','permit','leave','libur'].includes(selectedItem?.status ?? '')">
               <div class="grid grid-cols-2 gap-2.5">
                 <div class="card p-3.5">
                   <p class="info-row-label">Jam Kerja</p>
@@ -238,6 +241,7 @@ const statusOptions = [
   { id: 'sakit', label: 'Sakit' },
   { id: 'izin', label: 'Izin' },
   { id: 'cuti', label: 'Cuti' },
+  { id: 'libur', label: 'Libur' },
 ]
 
 const filters = ref({ startDate: '', endDate: '', status: [] as string[] })
@@ -315,6 +319,7 @@ const getStatusBadgeClass = (status: string) => {
       return 'badge-pink'
     case 'izin':
     case 'permit':
+    case 'libur':
       return 'badge-info'
     case 'cuti':
     case 'leave':
@@ -331,7 +336,8 @@ const getStatusBadgeClass = (status: string) => {
 const getStatusLabel = (status: string) => {
   const map: Record<string, string> = {
     present: 'Tepat Waktu', late: 'Terlambat', Hadir: 'Tepat Waktu', Terlambat: 'Terlambat',
-    sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', sick: 'Sakit', permit: 'Izin', leave: 'Cuti', alpa: 'Alpa', alpha: 'Alpa', absent: 'Alpa'
+    sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', sick: 'Sakit', permit: 'Izin', leave: 'Cuti',
+    libur: 'Libur', alpa: 'Alpa', alpha: 'Alpa', absent: 'Alpa'
   }
   return map[status] || status
 }

@@ -83,7 +83,7 @@
             </div>
             <div>
               <label class="label">Sampai Tanggal <span class="text-rose-500">*</span></label>
-              <input v-model="form.endDate" :min="form.startDate" required class="input-base" />
+              <input v-model="form.endDate" type="date" :min="form.startDate" required class="input-base" />
             </div>
           </div>
 
@@ -109,18 +109,68 @@
             >Besok</button>
           </div>
 
-          <!-- Info Durasi Pengajuan -->
-          <div v-if="durasiHari !== null" class="flex items-center justify-between rounded-2xl bg-slate-50 border border-slate-100 px-4 py-3">
-            <div class="flex items-center gap-2">
-              <CalendarDays :size="15" class="text-slate-400" />
-              <span class="text-xs font-semibold text-slate-600">Total Durasi Pengajuan</span>
+          <!-- Info Durasi Pengajuan & Deteksi Tanggal Merah -->
+          <div v-if="isLoadingPreview" class="skeleton h-12 w-full rounded-2xl"></div>
+          <div v-else-if="effectiveDays !== null" class="space-y-2.5">
+            <div class="flex items-center justify-between rounded-2xl bg-slate-50 border border-slate-100 px-4 py-3">
+              <div class="flex items-center gap-2">
+                <CalendarDays :size="15" class="text-slate-400" />
+                <div>
+                  <span class="text-xs font-semibold text-slate-600 block leading-tight">Terhitung {{ currentTypeLabel }}</span>
+                  <span
+                    v-if="rangePreview && rangePreview.total_days !== effectiveDays"
+                    class="text-[10px] font-medium text-slate-400"
+                  >
+                    dari {{ rangePreview.total_days }} hari rentang
+                  </span>
+                </div>
+              </div>
+              <span
+                class="text-sm font-black"
+                :class="effectiveDays === 0 ? 'text-rose-600' : 'text-slate-800'"
+              >{{ effectiveDays }} Hari</span>
             </div>
-            <span class="text-sm font-black text-slate-800">{{ durasiHari }} Hari</span>
+
+            <!-- Warning seluruh tanggal adalah hari libur -->
+            <div v-if="rangePreview && rangePreview.working_days === 0" class="alert alert-error">
+              <AlertCircle :size="15" class="shrink-0 mt-0.5" />
+              <p class="text-xs leading-relaxed">
+                Seluruh tanggal yang dipilih adalah hari libur / tanggal merah. Pilih rentang yang mencakup hari kerja.
+              </p>
+            </div>
+
+            <!-- Daftar tanggal merah otomatis dicatat sebagai Libur -->
+            <div v-if="rangePreview && rangePreview.holiday_days > 0" class="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3">
+              <div class="flex items-start gap-2 mb-2">
+                <CalendarOff :size="15" class="text-sky-600 shrink-0 mt-0.5" />
+                <p class="text-[11px] font-semibold text-sky-900 leading-relaxed">
+                  Tanggal merah / hari libur tidak terhitung {{ currentTypeLabel }} dan otomatis dicatat sebagai <strong>Libur</strong>.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="h in rangePreview.holidays"
+                  :key="h.date"
+                  class="inline-flex items-center gap-1 rounded-xl bg-white border border-sky-200 px-2.5 py-1 text-[10px] font-bold text-sky-800"
+                >
+                  {{ h.day_name }}, {{ formatShortDate(h.date) }} — {{ h.description }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Info tanggal kerja yang sudah memiliki catatan absensi -->
+            <div v-if="rangePreview && rangePreview.existing_working_days > 0" class="alert alert-info">
+              <AlertCircle :size="15" class="shrink-0 mt-0.5" />
+              <p class="text-xs leading-relaxed">
+                {{ rangePreview.existing_working_days }} hari kerja sudah memiliki catatan absensi dan akan dilewati:
+                <strong>{{ rangePreview.existing_dates.map(d => `${formatShortDate(d.date)} (${d.status})`).join(', ') }}</strong>.
+              </p>
+            </div>
           </div>
           <div v-if="form.type === 'cuti' && kuotaTerlampaui" class="alert alert-error">
             <AlertCircle :size="15" class="shrink-0 mt-0.5" />
             <p class="text-xs leading-relaxed">
-              Durasi ({{ durasiHari }} hari) melebihi sisa kuota cuti Anda ({{ sisaCuti }} hari). Pengajuan tetap bisa dikirim, namun kemungkinan akan ditolak HRD.
+              Durasi ({{ effectiveDays }} hari kerja) melebihi sisa kuota cuti Anda ({{ sisaCuti }} hari). Pengajuan tetap bisa dikirim, namun kemungkinan akan ditolak HRD.
             </p>
           </div>
 
@@ -187,8 +237,8 @@
         <!-- Submit Button with Dynamic Theme -->
         <button
           type="submit"
-          :disabled="isSubmitting"
-          class="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-xs font-black text-white shadow-lg transition-all active:scale-[0.97]"
+          :disabled="isSubmitDisabled"
+          class="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-xs font-black text-white shadow-lg transition-all active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           :class="currentMeta.btnClass"
         >
           <div v-if="isSubmitting" class="spinner"></div>
@@ -203,13 +253,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, Upload, AlertCircle, Send, CheckCircle2,
-  Stethoscope, FileText, Palmtree, CalendarDays
+  Stethoscope, FileText, Palmtree, CalendarDays, CalendarOff
 } from 'lucide-vue-next'
-import { storeAttendance } from '../api/attendance'
+import { storeAttendance, previewAttendanceRange } from '../api/attendance'
+import type { RangePreviewData } from '../api/attendance'
 import { getProfile } from '../api/profile'
 import { getErrorMessage } from '../utils/errorMessage'
 
@@ -243,13 +294,73 @@ const options = [
   }
 ]
 
-const todayStr = new Date().toISOString().split('T')[0]
+const formatLocalDate = (d: Date): string => {
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const formatShortDate = (dateStr: string): string => {
+  if (!dateStr) return '-'
+  const [y, m, d] = dateStr.split('-').map(Number)
+  if (!y || !m || !d) return dateStr
+  return new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
+}
+
+const todayStr = formatLocalDate(new Date())
 const form = ref({ type: 'sakit', startDate: todayStr, endDate: todayStr, reason: '', file: null as File | null })
 const fileName = ref('')
 const isSubmitting = ref(false)
 const isLoadingCuti = ref(true)
 const sisaCuti = ref<number | null>(null)
 const errorMsg = ref('')
+const rangePreview = ref<RangePreviewData | null>(null)
+const isLoadingPreview = ref(false)
+
+let previewTimer: number | undefined
+let previewReqSeq = 0
+
+const fetchRangePreview = async () => {
+  const start = form.value.startDate
+  const end = form.value.endDate
+  if (!start || !end || end < start) {
+    rangePreview.value = null
+    isLoadingPreview.value = false
+    return
+  }
+
+  const reqId = ++previewReqSeq
+  isLoadingPreview.value = true
+  try {
+    const res = await previewAttendanceRange({ start_date: start, end_date: end })
+    if (reqId === previewReqSeq && res.data?.success) {
+      rangePreview.value = res.data.data
+    }
+  } catch (err) {
+    if (reqId === previewReqSeq) {
+      rangePreview.value = null
+      console.error('Failed to preview range:', err)
+    }
+  } finally {
+    if (reqId === previewReqSeq) {
+      isLoadingPreview.value = false
+    }
+  }
+}
+
+watch(
+  [() => form.value.startDate, () => form.value.endDate],
+  () => {
+    if (previewTimer) clearTimeout(previewTimer)
+    previewTimer = window.setTimeout(fetchRangePreview, 150)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  if (previewTimer) clearTimeout(previewTimer)
+})
 
 onMounted(async () => {
   const queryType = route.query.type as string
@@ -269,23 +380,40 @@ onMounted(async () => {
   }
 })
 
+const currentTypeLabel = computed(() => options.find(o => o.id === form.value.type)?.label || 'Pengajuan')
+
 const durasiHari = computed<number | null>(() => {
   if (!form.value.startDate || !form.value.endDate) return null
-  const start = new Date(form.value.startDate)
-  const end = new Date(form.value.endDate)
+  const [sy, sm, sd] = form.value.startDate.split('-').map(Number)
+  const [ey, em, ed] = form.value.endDate.split('-').map(Number)
+  const start = new Date(sy, sm - 1, sd)
+  const end = new Date(ey, em - 1, ed)
   const diffDays = Math.round((end.getTime() - start.getTime()) / 86400000) + 1
   return diffDays > 0 ? diffDays : null
 })
 
+const effectiveDays = computed<number | null>(() => {
+  if (rangePreview.value) return rangePreview.value.effective_days
+  return durasiHari.value
+})
+
 const kuotaTerlampaui = computed(() => {
-  if (form.value.type !== 'cuti' || sisaCuti.value === null || durasiHari.value === null) return false
-  return durasiHari.value > sisaCuti.value
+  if (form.value.type !== 'cuti' || sisaCuti.value === null || effectiveDays.value === null) return false
+  return effectiveDays.value > sisaCuti.value
+})
+
+const isSubmitDisabled = computed(() => {
+  if (isSubmitting.value || isLoadingPreview.value) return true
+  if (rangePreview.value && (rangePreview.value.working_days === 0 || rangePreview.value.effective_days === 0)) {
+    return true
+  }
+  return false
 })
 
 const addDays = (base: Date, days: number) => {
   const d = new Date(base)
   d.setDate(d.getDate() + days)
-  return d.toISOString().split('T')[0]
+  return formatLocalDate(d)
 }
 
 const setQuickDate = (offsetDays: number) => {
@@ -410,14 +538,23 @@ const handleSubmit = async () => {
 
   isSubmitting.value = true
   try {
-    await storeAttendance({
+    const res = await storeAttendance({
       status: form.value.type,
       start_date: form.value.startDate,
       end_date: form.value.endDate,
       attendance_detail: form.value.reason,
       attachment: form.value.file || undefined
     })
-    router.push({ path: '/feedback', query: { status: 'success', title: 'Pengajuan Terkirim', message: 'Permohonan Anda berhasil dicatat dan sedang menunggu proses HRD.', btn: 'Kembali ke Beranda', redirect: '/absensi' } })
+    router.push({
+      path: '/feedback',
+      query: {
+        status: 'success',
+        title: 'Pengajuan Terkirim',
+        message: res.data?.message || 'Permohonan Anda berhasil dicatat dan sedang menunggu proses HRD.',
+        btn: 'Kembali ke Beranda',
+        redirect: '/absensi'
+      }
+    })
   } catch (error: any) {
     errorMsg.value = getErrorMessage(error, 'Gagal mengirim pengajuan ketidakhadiran.')
   } finally {

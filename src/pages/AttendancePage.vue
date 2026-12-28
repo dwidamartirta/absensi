@@ -83,7 +83,8 @@
                   :class="absensiState === 'sudah_masuk' ? 'bg-teal-500' :
                           absensiState === 'sakit' ? 'bg-rose-500' :
                           absensiState === 'izin' ? 'bg-amber-500' :
-                          absensiState === 'cuti' ? 'bg-indigo-500' : 'bg-slate-300'"
+                          absensiState === 'cuti' ? 'bg-indigo-500' :
+                          absensiState === 'libur' ? 'bg-sky-500' : 'bg-slate-300'"
                 ></div>
                 <span class="text-sm font-bold text-slate-900">
                   {{ absensiState === 'belum_masuk' ? 'Belum Absen' :
@@ -91,7 +92,8 @@
                      absensiState === 'sudah_pulang' ? 'Sudah Pulang' :
                      absensiState === 'sakit' ? 'Izin Sakit' :
                      absensiState === 'izin' ? 'Izin Keperluan' :
-                     absensiState === 'cuti' ? 'Cuti Tahunan' : 'Status Absensi' }}
+                     absensiState === 'cuti' ? 'Cuti Tahunan' :
+                     absensiState === 'libur' ? 'Hari Libur' : 'Status Absensi' }}
                 </span>
               </div>
             </div>
@@ -101,8 +103,8 @@
             </div>
           </div>
 
-          <!-- Clock (Hanya tampil jika belum pulang / tidak izin) -->
-          <div v-if="!['sudah_pulang', 'sakit', 'izin', 'cuti'].includes(absensiState)" class="flex flex-col items-center justify-center py-4">
+          <!-- Clock (Hanya tampil jika belum pulang / tidak izin / tidak libur) -->
+          <div v-if="!['sudah_pulang', 'sakit', 'izin', 'cuti', 'libur'].includes(absensiState)" class="flex flex-col items-center justify-center py-4">
             <div class="flex items-baseline gap-0.5">
               <h2 class="text-5xl font-black tracking-tighter text-slate-900 tabular-nums">{{ jamSekarang }}</h2>
             </div>
@@ -205,6 +207,24 @@
               <p class="text-[9px] font-bold text-indigo-400 uppercase tracking-wider">Catatan Cuti</p>
               <p class="text-xs font-semibold text-indigo-900 italic mt-0.5 font-mono">"{{ keteranganHariIni }}"</p>
             </div>
+          </div>
+
+          <!-- Card khusus LIBUR -->
+          <div v-else-if="absensiState === 'libur'" class="mt-2 rounded-2xl bg-gradient-to-b from-sky-50 to-cyan-50/70 border border-sky-100 p-5 text-center shadow-sm">
+            <div class="flex justify-center mb-2.5">
+              <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-md shadow-sky-200">
+                <CalendarOff :size="24" />
+              </div>
+            </div>
+            <h3 class="text-sm font-black text-sky-900 uppercase tracking-wide">Hari Libur</h3>
+            <p class="text-xs text-sky-700 font-semibold mt-1">{{ keteranganHariIni || 'Tanggal Merah / Hari Libur' }}</p>
+            <RouterLink
+              to="/absen-masuk"
+              class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white border border-sky-200 py-3 text-xs font-bold text-sky-700 hover:bg-sky-50 transition-all active:scale-[0.98]"
+            >
+              <Fingerprint :size="15" />
+              <span>Masuk Kerja / Lembur? Absen Masuk</span>
+            </RouterLink>
           </div>
         </div>
       </section>
@@ -355,12 +375,12 @@
               </div>
               <div class="text-left">
                 <p class="text-xs font-black text-slate-900 uppercase tracking-wide">{{ new Date(item.date).toLocaleDateString('id-ID', { weekday: 'long' }) }}</p>
-                <div v-if="!['sakit','izin','cuti','sick','permit','leave'].includes(item.status)" class="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
+                <div v-if="!['sakit','izin','cuti','sick','permit','leave','libur'].includes(item.status)" class="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
                   <Clock :size="9" />
                   <span>{{ formatJam(item.time_in) }} - {{ formatJam(item.time_out) }}</span>
                 </div>
                 <div v-else class="mt-0.5 text-[10px] font-bold text-slate-400">
-                  {{ getStatusLabel(item.status) }}
+                  {{ item.status === 'libur' ? (item.attendance_detail || 'Hari Libur') : getStatusLabel(item.status) }}
                 </div>
               </div>
             </div>
@@ -405,7 +425,7 @@
             </div>
 
             <div class="space-y-3">
-              <template v-if="!['sakit','izin','cuti','sick','permit','leave'].includes(selectedItem?.status ?? '')">
+              <template v-if="!['sakit','izin','cuti','sick','permit','leave','libur'].includes(selectedItem?.status ?? '')">
                 <div class="grid grid-cols-2 gap-2.5">
                   <div class="card p-3.5">
                     <p class="info-row-label">Jam Kerja</p>
@@ -549,7 +569,7 @@ import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import {
   FileText, X, MapPin, ExternalLink, Fingerprint,
   CalendarCheck, Clock, LogOut, ChevronRight, CheckCircle2, UserRound, Package,
-  Users, History, Stethoscope, Palmtree, Bell, BellRing, Truck, UserCheck, UserPen
+  Users, History, Stethoscope, Palmtree, Bell, BellRing, Truck, UserCheck, UserPen, CalendarOff
 } from 'lucide-vue-next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -573,7 +593,7 @@ const namaKaryawan = computed(() => authStore.userName)
 const inisial = computed(() => authStore.userInitials)
 const jabatan = computed(() => authStore.userPosition)
 
-const absensiState = ref<'loading' | 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang' | 'sakit' | 'izin' | 'cuti'>('loading')
+const absensiState = ref<'loading' | 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang' | 'sakit' | 'izin' | 'cuti' | 'libur'>('loading')
 const jamMasukHariIni = ref<string | null>(null)
 const jamPulangHariIni = ref<string | null>(null)
 const keteranganHariIni = ref<string | null>(null)
@@ -694,7 +714,8 @@ const formatJam = (timeStr: string | null) => (!timeStr ? '--:--' : timeStr.subs
 const getStatusLabel = (status: string) => {
   const map: Record<string, string> = {
     present: 'Tepat Waktu', late: 'Terlambat', Hadir: 'Tepat Waktu', Terlambat: 'Terlambat',
-    sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', sick: 'Sakit', permit: 'Izin', leave: 'Cuti', alpa: 'Alpa', alpha: 'Alpa', absent: 'Alpa'
+    sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', sick: 'Sakit', permit: 'Izin', leave: 'Cuti',
+    libur: 'Libur', alpa: 'Alpa', alpha: 'Alpa', absent: 'Alpa'
   }
   return map[status] || status
 }
@@ -713,6 +734,7 @@ const getStatusBadgeClass = (status: string) => {
       return 'badge-pink'
     case 'izin':
     case 'permit':
+    case 'libur':
       return 'badge-info'
     case 'cuti':
     case 'leave':

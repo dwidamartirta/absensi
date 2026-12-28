@@ -57,6 +57,51 @@ export const getAttendanceHistory = (params?: {
   return api.get<AttendanceIndexResponse>('/auth/attendance', { params })
 }
 
+export interface RangeHolidayItem {
+  date: string
+  day_name: string
+  description: string
+  already_recorded: boolean
+  existing_status: string | null
+}
+
+export interface RangePreviewData {
+  start_date: string
+  end_date: string
+  total_days: number
+  working_days: number
+  holiday_days: number
+  effective_days: number
+  existing_working_days: number
+  holidays: RangeHolidayItem[]
+  working_dates: string[]
+  existing_dates: { date: string; status: string }[]
+}
+
+export interface StoreAttendanceSummary {
+  status: string
+  absence_days: number
+  holiday_days_created: number
+  total_holiday_days: number
+  skipped_days: number
+  holidays: RangeHolidayItem[]
+  absence_dates: string[]
+}
+
+/**
+ * Ambil pratinjau rentang tanggal pengajuan ketidakhadiran (hari kerja vs tanggal merah)
+ * GET /api/v1/auth/attendance/preview-range
+ */
+export const previewAttendanceRange = (params: {
+  start_date: string
+  end_date: string
+}) => {
+  return api.get<{ success: boolean; message: string; data: RangePreviewData }>(
+    '/auth/attendance/preview-range',
+    { params }
+  )
+}
+
 /**
  * Simpan absensi (clock in atau clock out)
  * POST /api/v1/auth/attendance
@@ -74,7 +119,7 @@ export const storeAttendance = (payload: StoreAttendancePayload) => {
   if (payload.end_date) formData.append('end_date', payload.end_date)
   if (payload.attachment) formData.append('attachment', payload.attachment)
 
-  return api.post<{ message: string; data: AttendanceRecord }>('/auth/attendance', formData, {
+  return api.post<{ success?: boolean; message: string; data: AttendanceRecord; summary?: StoreAttendanceSummary }>('/auth/attendance', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
 }
@@ -139,6 +184,7 @@ export interface DailyTeamSummary {
   sick: number
   permit: number
   leave: number
+  holiday?: number
   absent: number
 }
 
