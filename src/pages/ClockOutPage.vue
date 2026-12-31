@@ -80,23 +80,79 @@
 
         <form @submit.prevent="handleClockOut" class="space-y-4">
           <div class="grid grid-cols-1 gap-4 text-left">
-            <!-- Input Jumlah Trip -->
-            <div>
+            <!-- Input Jumlah Trip (Khusus Driver) -->
+            <div v-if="isDriver">
               <label class="mb-1 flex items-center justify-between text-xs font-black uppercase text-slate-800">
                 <span>Jumlah Trip</span>
-                <span v-if="isDriver" class="text-rose-600 font-bold text-[10px] lowercase bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">* Wajib (Driver)</span>
+                <span class="text-rose-600 font-bold text-[10px] lowercase bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">* Wajib (Driver)</span>
               </label>
               <p class="mb-2 text-[10px] text-slate-500 font-medium">
-                {{ isDriver ? 'Sebagai Driver, Anda wajib mengisi jumlah trip hari ini' : 'Isi jumlah trip jika Anda adalah seorang Driver' }}
+                Sebagai Driver, Anda wajib mengisi jumlah trip hari ini
               </p>
               <input
                 ref="tripInputRef"
                 v-model="form.trip"
                 type="number"
+                min="0"
                 placeholder="Masukkan jumlah trip (contoh: 2)"
                 class="w-full rounded-xl border-2 border-slate-300 bg-white py-3 px-4 text-sm font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-100 shadow-sm"
                 :disabled="isSubmitting"
               />
+            </div>
+
+            <!-- Pilih Mobil (Multi-select Khusus Driver) -->
+            <div v-if="isDriver">
+              <label class="mb-1 flex items-center justify-between text-xs font-black uppercase text-slate-800">
+                <span>Pilih Mobil</span>
+                <span v-if="selectedVehicleIds.length > 0" class="text-blue-700 font-bold text-[10px] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                  {{ selectedVehicleIds.length }} dipilih
+                </span>
+              </label>
+              <p class="mb-2 text-[10px] text-slate-500 font-medium">
+                Pilih satu atau lebih mobil — otomatis muncul di remark
+              </p>
+
+              <input
+                v-if="vehicles.length > 6"
+                v-model="vehicleSearch"
+                type="text"
+                placeholder="Cari plat nomor mobil..."
+                class="mb-2.5 w-full rounded-xl border border-slate-300 bg-slate-50 py-2 px-3 text-xs font-semibold text-slate-800 placeholder:text-slate-400 placeholder:font-normal outline-none focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100"
+                :disabled="isSubmitting"
+              />
+
+              <div v-if="isLoadingVehicles" class="flex gap-2">
+                <div class="skeleton h-9 w-28 rounded-xl"></div>
+                <div class="skeleton h-9 w-28 rounded-xl"></div>
+              </div>
+              <div v-else-if="vehicleLoadError" class="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">
+                <span>Gagal memuat daftar mobil.</span>
+                <button type="button" @click="loadVehicles" class="underline font-bold">Coba lagi</button>
+              </div>
+              <p v-else-if="vehicles.length === 0" class="text-[11px] text-slate-400 italic">
+                Belum ada data mobil terdaftar.
+              </p>
+              <div v-else class="flex flex-wrap gap-2">
+                <button
+                  v-for="v in filteredVehicles"
+                  :key="v.id"
+                  type="button"
+                  :disabled="isSubmitting"
+                  @click="toggleVehicle(v)"
+                  class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all active:scale-95 disabled:opacity-60"
+                  :class="selectedVehicleIds.includes(v.id)
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                  :title="[v.brand, v.model].filter(Boolean).join(' ') || v.nopol"
+                >
+                  <Check v-if="selectedVehicleIds.includes(v.id)" :size="14" />
+                  <Truck v-else :size="14" />
+                  <span>{{ v.nopol }}</span>
+                </button>
+                <p v-if="filteredVehicles.length === 0" class="text-[11px] text-slate-400 italic">
+                  Plat nomor tidak ditemukan.
+                </p>
+              </div>
             </div>
 
             <!-- Input Laporan Pekerjaan -->
@@ -106,13 +162,13 @@
                 <span v-if="isDriver || isGudang" class="text-rose-600 font-bold text-[10px] lowercase bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">* Wajib ({{ isDriver ? 'Driver' : 'Gudang' }})</span>
               </label>
               <p class="mb-2 text-[10px] text-slate-500 font-medium">
-                Deskripsikan secara singkat kegiatan atau pekerjaan Anda hari ini
+                {{ isDriver ? 'Pilih mobil di atas lalu lengkapi keterangan di samping plat nomor' : 'Deskripsikan secara singkat kegiatan atau pekerjaan Anda hari ini' }}
               </p>
               <textarea
                 ref="keteranganInputRef"
                 v-model="form.keterangan"
-                rows="3"
-                placeholder="Tuliskan ringkasan hasil pekerjaan hari ini..."
+                :rows="isDriver ? 4 : 3"
+                :placeholder="isDriver ? 'BP 8402 FU : ...\nBP 8302 FU : ...' : 'Tuliskan ringkasan hasil pekerjaan hari ini...'"
                 class="w-full rounded-xl border-2 border-slate-300 bg-white py-3 px-4 text-sm font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-100 shadow-sm"
                 :disabled="isSubmitting"
               ></textarea>
@@ -130,20 +186,28 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, MapPin, LogOut, ShieldAlert, LocateFixed, AlertCircle } from 'lucide-vue-next'
+import { ArrowLeft, MapPin, LogOut, ShieldAlert, LocateFixed, AlertCircle, Truck, Check } from 'lucide-vue-next'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { storeAttendance, getLocations } from '../api/attendance'
 import { getProfile } from '../api/profile'
+import { getVehicles, type Vehicle } from '../api/vehicle'
+import { useAuthStore } from '../stores/authStore'
 import { runQuickAudit, runSecurityAudit, type GPSMeasurement } from '../utils/security'
 import { getErrorMessage } from '../utils/errorMessage'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const form = ref({ trip: '', keterangan: '' })
-const userPosition = ref<string>('')
+const userPosition = ref<string>(authStore.userPosition || '')
+const vehicles = ref<Vehicle[]>([])
+const isLoadingVehicles = ref(false)
+const vehicleLoadError = ref(false)
+const selectedVehicleIds = ref<number[]>([])
+const vehicleSearch = ref('')
 const validationError = ref<string | null>(null)
 const showValidationModal = ref(false)
 const validationMessage = ref('')
@@ -166,8 +230,68 @@ const closeValidationModal = () => {
 
 const isDriver = computed(() => {
   const p = userPosition.value.toLowerCase()
-  return p.includes('driver') || p.includes('supir')
+  return p.includes('driver') || p.includes('supir') || p.includes('sopir')
 })
+
+const filteredVehicles = computed(() => {
+  const q = vehicleSearch.value.trim().toLowerCase()
+  if (!q) return vehicles.value
+  return vehicles.value.filter(v =>
+    v.nopol.toLowerCase().includes(q) ||
+    (v.brand && v.brand.toLowerCase().includes(q)) ||
+    (v.model && v.model.toLowerCase().includes(q))
+  )
+})
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const loadVehicles = async () => {
+  isLoadingVehicles.value = true
+  vehicleLoadError.value = false
+  try {
+    const res = await getVehicles()
+    if (res.data?.success && Array.isArray(res.data.data)) {
+      vehicles.value = res.data.data
+    }
+  } catch {
+    vehicleLoadError.value = true
+  } finally {
+    isLoadingVehicles.value = false
+  }
+}
+
+watch(isDriver, (val) => {
+  if (val && vehicles.value.length === 0 && !isLoadingVehicles.value) {
+    loadVehicles()
+  }
+}, { immediate: true })
+
+const toggleVehicle = (vehicle: Vehicle) => {
+  const plate = vehicle.nopol.trim()
+  const lineRegex = new RegExp('^\\s*' + escapeRegex(plate) + '\\s*:', 'i')
+  const idx = selectedVehicleIds.value.indexOf(vehicle.id)
+
+  if (idx !== -1) {
+    selectedVehicleIds.value.splice(idx, 1)
+    const remaining = form.value.keterangan
+      .split('\n')
+      .filter(line => !lineRegex.test(line))
+      .join('\n')
+      .replace(/^\n+|\n+$/g, '')
+    form.value.keterangan = remaining
+  } else {
+    selectedVehicleIds.value.push(vehicle.id)
+    const lines = form.value.keterangan.split('\n')
+    const alreadyExists = lines.some(line => lineRegex.test(line))
+    if (!alreadyExists) {
+      if (!form.value.keterangan.trim()) {
+        form.value.keterangan = `${plate} : `
+      } else {
+        form.value.keterangan = `${form.value.keterangan.replace(/\n+$/, '')}\n${plate} : `
+      }
+    }
+  }
+}
 
 const isGudang = computed(() => {
   const p = userPosition.value.toLowerCase()
@@ -438,6 +562,21 @@ const handleClockOut = async () => {
       showValidationModal.value = true
       return
     }
+    if (selectedVehicleIds.value.length > 0) {
+      const lines = form.value.keterangan.split('\n')
+      for (const vid of selectedVehicleIds.value) {
+        const vehicle = vehicles.value.find(v => v.id === vid)
+        if (!vehicle) continue
+        const plate = vehicle.nopol.trim()
+        const emptyLineRegex = new RegExp('^\\s*' + escapeRegex(plate) + '\\s*:\\s*$', 'i')
+        if (lines.some(line => emptyLineRegex.test(line))) {
+          validationMessage.value = `Lengkapi keterangan untuk mobil ${plate}`
+          fieldToFocus.value = 'keterangan'
+          showValidationModal.value = true
+          return
+        }
+      }
+    }
   } else if (isGudang.value) {
     if (!form.value.keterangan || !form.value.keterangan.trim()) {
       validationMessage.value = 'Laporan pekerjaan wajib diisi'
@@ -468,8 +607,8 @@ const handleClockOut = async () => {
       status: 'Hadir',
       lat: userLat,
       long: userLng,
-      attendance_detail: form.value.keterangan || undefined,
-      daily_trip: form.value.trip || '0',
+      attendance_detail: form.value.keterangan.trim() || undefined,
+      daily_trip: isDriver.value ? String(form.value.trip) : '0',
     })
 
     router.push({

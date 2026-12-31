@@ -178,7 +178,7 @@
 
             <div class="card p-3.5">
               <p class="info-row-label">Keterangan / Laporan</p>
-              <p class="mt-1.5 text-xs leading-relaxed text-slate-600 italic font-medium">"{{ selectedItem?.attendance_detail || 'Tidak ada catatan.' }}"</p>
+              <p class="mt-1.5 text-xs leading-relaxed text-slate-600 italic font-medium whitespace-pre-line">"{{ selectedItem?.attendance_detail || 'Tidak ada catatan.' }}"</p>
             </div>
 
             <div v-if="selectedItem?.attachment" class="card p-3.5">
